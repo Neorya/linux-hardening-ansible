@@ -1,0 +1,13 @@
+# Managed by Ansible - Default-deny IPv6 firewall
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+-A INPUT -p ipv6-icmp -j ACCEPT
+-A INPUT -m limit --limit 5/min -j LOG --log-prefix "IP6TABLES-DROP: " --log-level 4
+
+COMMIT

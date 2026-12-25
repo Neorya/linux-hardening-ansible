@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="{{ backup_repo_path }}"
+PW_FILE="{{ backup_password_file }}"
+
+restic -r "$REPO" --password-file "$PW_FILE" backup {{ backup_sources | join(' ') }}
+restic -r "$REPO" --password-file "$PW_FILE" forget --keep-daily 7 --keep-weekly 4 --prune
+restic -r "$REPO" --password-file "$PW_FILE" check

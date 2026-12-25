@@ -1,0 +1,23 @@
+---
+# Administrative user created on the target server
+admin_user: "sysadmin"
+admin_ssh_pubkey_path: "~/.ssh/id_ed25519.pub"
+
+# SSH hardening settings
+ssh_port: 22
+ssh_allowed_users:
+  - "{{ admin_user }}"
+  - "vagrant"
+
+# Firewall allowed TCP ports (in addition to SSH)
+firewall_allowed_tcp_ports:
+  - 80
+  - 443
+
+# Encrypted backup settings (restic)
+backup_repo_path: "/var/backups/restic-repo"
+backup_password_file: "/root/.restic-password"
+backup_sources:
+  - "/etc"
+  - "/var/www"
+backup_schedule: "daily"

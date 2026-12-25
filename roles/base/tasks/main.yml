@@ -1,0 +1,63 @@
+---
+- name: Update apt package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install baseline security and administration packages
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+      - chrony
+      - sudo
+      - acl
+      - curl
+      - lynis
+    state: present
+
+- name: Enable automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+- name: Ensure chrony time synchronization service is enabled and running
+  ansible.builtin.systemd:
+    name: chrony
+    enabled: true
+    state: started
+
+- name: Create dedicated administrative user
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Check if local SSH public key exists on control node
+  ansible.builtin.stat:
+    path: "{{ admin_ssh_pubkey_path | expanduser }}"
+  delegate_to: localhost
+  become: false
+  register: admin_pubkey_stat
+
+- name: Deploy SSH authorized key for administrative user
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    state: present
+    key: "{{ lookup('file', admin_ssh_pubkey_path | expanduser) }}"
+  when: admin_pubkey_stat.stat.exists
+
+- name: Restrict su command to sudo group
+  ansible.builtin.file:
+    path: /bin/su
+    owner: root
+    group: sudo
+    mode: "4750"

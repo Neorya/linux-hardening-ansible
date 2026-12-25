@@ -1,0 +1,10 @@
+[Unit]
+Description=Run encrypted restic backup on schedule
+
+[Timer]
+OnCalendar={{ backup_schedule }}
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

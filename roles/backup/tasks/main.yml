@@ -1,0 +1,68 @@
+---
+- name: Install restic for encrypted incremental backups
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: Ensure backup repository directory exists
+  ansible.builtin.file:
+    path: "{{ backup_repo_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Check if restic password file exists
+  ansible.builtin.stat:
+    path: "{{ backup_password_file }}"
+  register: restic_pw_stat
+
+- name: Generate strong random restic repository password
+  ansible.builtin.shell: "openssl rand -base64 32 > {{ backup_password_file }}"
+  when: not restic_pw_stat.stat.exists
+  changed_when: true
+
+- name: Restrict permissions on restic password file
+  ansible.builtin.file:
+    path: "{{ backup_password_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Initialize restic repository if not already initialized
+  ansible.builtin.command: "restic -r {{ backup_repo_path }} --password-file {{ backup_password_file }} init"
+  args:
+    creates: "{{ backup_repo_path }}/config"
+
+- name: Deploy restic backup script
+  ansible.builtin.template:
+    src: restic-backup.sh.j2
+    dest: /usr/local/sbin/restic-backup.sh
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Deploy systemd backup service
+  ansible.builtin.template:
+    src: restic-backup.service.j2
+    dest: /etc/systemd/system/restic-backup.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Deploy systemd backup timer
+  ansible.builtin.template:
+    src: restic-backup.timer.j2
+    dest: /etc/systemd/system/restic-backup.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Enable and start restic backup timer
+  ansible.builtin.systemd:
+    name: restic-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
